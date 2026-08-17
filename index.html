@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Team Punch Clock</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --ink:#eef0ee;
+    --ink-dim:#9aa39a;
+    --bg:#14171a;
+    --panel:#1c2023;
+    --panel-2:#20262a;
+    --line:#2c3236;
+    --amber:#e8a33d;
+    --amber-dim:#7a5a24;
+    --green:#5cb992;
+    --red:#d16a5f;
+    --mono:'JetBrains Mono', monospace;
+    --sans:'Inter', sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--bg);
+    background-image:
+      radial-gradient(circle at 1px 1px, rgba(255,255,255,0.035) 1px, transparent 0);
+    background-size: 22px 22px;
+    color:var(--ink);
+    font-family:var(--sans);
+    min-height:100vh;
+    padding:28px 16px 60px;
+  }
+  .wrap{max-width:920px;margin:0 auto;}
+
+  /* ---------- Header ---------- */
+  header{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-end;
+    flex-wrap:wrap;
+    gap:16px;
+    border-bottom:1px solid var(--line);
+    padding-bottom:20px;
+    margin-bottom:28px;
+  }
+  .brand-eyebrow{
+    font-family:var(--mono);
+    font-size:11px;
+    letter-spacing:.18em;
+    text-transform:uppercase;
+    color:var(--amber);
+    margin-bottom:6px;
+  }
+  h1{
+    margin:0;
+    font-size:26px;
+    font-weight:700;
+    letter-spacing:-0.01em;
+  }
+  .clock-block{text-align:right;}
+  #live-time{
+    font-family:var(--mono);
+    font-size:34px;
+    font-weight:700;
+    color:var(--amber);
+    line-height:1;
+    font-variant-numeric: tabular-nums;
+  }
+  #live-date{
+    font-family:var(--mono);
+    font-size:12px;
+    color:var(--ink-dim);
+    margin-top:4px;
+    letter-spacing:.04em;
+  }
+
+  /* ---------- Punch card ---------- */
+  .card{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:10px;
+    padding:22px;
+    margin-bottom:24px;
+    position:relative;
+  }
+  .card-title{
+    font-family:var(--mono);
+    font-size:11px;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:var(--ink-dim);
+    margin-bottom:14px;
+  }
+  .punch-row{
+    display:flex;
+    gap:12px;
+    flex-wrap:wrap;
+    align-items:stretch;
+  }
+  select{
+    flex:1 1 260px;
+    background:var(--panel-2);
+    border:1px solid var(--line);
+    color:var(--ink);
+    font-family:var(--sans);
+    font-size:15px;
+    font-weight:500;
+    padding:12px 14px;
+    border-radius:8px;
+    appearance:none;
+    -webkit-appearance:none;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path d='M1 1l5 5 5-5' stroke='%239aa39a' stroke-width='1.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+    background-repeat:no-repeat;
+    background-position:right 14px center;
+  }
+  select:focus{outline:2px solid var(--amber); outline-offset:1px;}
+  .btn{
+    font-family:var(--mono);
+    font-size:13px;
+    font-weight:700;
+    letter-spacing:.06em;
+    text-transform:uppercase;
+    padding:12px 22px;
+    border-radius:8px;
+    border:1px solid transparent;
+    cursor:pointer;
+    transition:transform .08s ease, filter .15s ease;
+  }
+  .btn:active{transform:translateY(1px);}
+  .btn:focus-visible{outline:2px solid var(--amber); outline-offset:2px;}
+  .btn-in{background:var(--green); color:#0d1a14;}
+  .btn-out{background:var(--red); color:#1a0d0b;}
+  .btn:hover{filter:brightness(1.08);}
+  .btn:disabled{opacity:.4; cursor:not-allowed; filter:none;}
+  .status-msg{
+    margin-top:12px;
+    font-size:13px;
+    font-family:var(--mono);
+    min-height:18px;
+    color:var(--ink-dim);
+  }
+  .status-msg.ok{color:var(--green);}
+  .status-msg.err{color:var(--red);}
+
+  /* ---------- Today's log (punch ticket style) ---------- */
+  table{
+    width:100%;
+    border-collapse:collapse;
+    font-size:14px;
+  }
+  thead th{
+    text-align:left;
+    font-family:var(--mono);
+    font-size:10.5px;
+    letter-spacing:.1em;
+    text-transform:uppercase;
+    color:var(--ink-dim);
+    padding:0 10px 10px;
+    border-bottom:1px dashed var(--line);
+  }
+  tbody td{
+    padding:12px 10px;
+    border-bottom:1px dashed var(--line);
+    vertical-align:middle;
+  }
+  tbody tr:last-child td{border-bottom:none;}
+  .name-cell{font-weight:600;}
+  .role-tag{
+    font-family:var(--mono);
+    font-size:10.5px;
+    color:var(--ink-dim);
+    display:block;
+    margin-top:2px;
+  }
+  .time-cell{font-family:var(--mono); font-variant-numeric: tabular-nums;}
+  .pill{
+    display:inline-block;
+    font-family:var(--mono);
+    font-size:10.5px;
+    letter-spacing:.06em;
+    padding:3px 9px;
+    border-radius:999px;
+    text-transform:uppercase;
+  }
+  .pill-in{background:rgba(92,185,146,0.15); color:var(--green); border:1px solid rgba(92,185,146,0.35);}
+  .pill-done{background:rgba(154,163,154,0.12); color:var(--ink-dim); border:1px solid var(--line);}
+  .empty-row td{
+    text-align:center;
+    color:var(--ink-dim);
+    padding:26px 10px;
+    font-family:var(--mono);
+    font-size:13px;
+    border-bottom:none;
+  }
+
+  /* ---------- Export / email ---------- */
+  .actions{display:flex; gap:12px; flex-wrap:wrap;}
+  .btn-ghost{
+    background:transparent;
+    border:1px solid var(--line);
+    color:var(--ink);
+  }
+  .btn-ghost:hover{border-color:var(--amber); color:var(--amber);}
+  .note{
+    font-size:12.5px;
+    color:var(--ink-dim);
+    line-height:1.6;
+    margin-top:14px;
+    border-top:1px solid var(--line);
+    padding-top:14px;
+  }
+  .note b{color:var(--ink);}
+  .footer-tick{
+    text-align:center;
+    font-family:var(--mono);
+    font-size:11px;
+    color:var(--ink-dim);
+    margin-top:30px;
+    letter-spacing:.08em;
+  }
+
+  /* ---------- Admin gate ---------- */
+  .admin-gate-card{padding:18px 22px;}
+  .admin-gate-row{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:12px;
+  }
+  .admin-gate-sub{font-size:12.5px; color:var(--ink-dim);}
+  .admin-login-row{
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+    margin-top:14px;
+  }
+  .admin-pass-input{
+    flex:1 1 220px;
+    background:var(--panel-2);
+    border:1px solid var(--line);
+    color:var(--ink);
+    font-family:var(--mono);
+    font-size:14px;
+    padding:12px 14px;
+    border-radius:8px;
+  }
+  .admin-pass-input:focus{outline:2px solid var(--amber); outline-offset:1px;}
+  .admin-err{
+    font-family:var(--mono);
+    font-size:12.5px;
+    color:var(--red);
+    margin-top:10px;
+    min-height:14px;
+  }
+  .admin-badge{
+    font-family:var(--mono);
+    font-size:10px;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+    color:var(--amber);
+    border:1px solid var(--amber-dim);
+    padding:2px 8px;
+    border-radius:999px;
+    margin-left:8px;
+    vertical-align:middle;
+  }
+
+  /* ---------- History (admin) ---------- */
+  .history-date-block{margin-top:16px;}
+  .history-date-label{
+    font-family:var(--mono);
+    font-size:12px;
+    color:var(--amber);
+    letter-spacing:.05em;
+    margin-bottom:8px;
+  }
+  .history-row{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    padding:8px 0;
+    border-bottom:1px dashed var(--line);
+    font-size:13.5px;
+    flex-wrap:wrap;
+  }
+  .history-row .h-name{font-weight:600; min-width:150px;}
+  .history-row .h-time{font-family:var(--mono); color:var(--ink-dim); font-size:12.5px;}
+  .btn-del{
+    margin-left:auto;
+    background:transparent;
+    border:1px solid var(--red);
+    color:var(--red);
+    font-family:var(--mono);
+    font-size:10.5px;
+    letter-spacing:.05em;
+    text-transform:uppercase;
+    padding:5px 10px;
+    border-radius:6px;
+    cursor:pointer;
+  }
+  .btn-del:hover{background:var(--red); color:#1a0d0b;}
+
+  @media (max-width:520px){
+    #live-time{font-size:26px;}
+    .clock-block{text-align:left;}
+    header{flex-direction:column; align-items:flex-start;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div>
+      <div class="brand-eyebrow">Design Team &middot; Attendance</div>
+      <h1>Punch Clock</h1>
+    </div>
+    <div class="clock-block">
+      <div id="live-time">--:--:--</div>
+      <div id="live-date">Loading IST clock…</div>
+    </div>
+  </header>
+
+  <div class="card">
+    <div class="card-title">Punch in / out</div>
+    <div class="punch-row">
+      <select id="nameSelect">
+        <option value="">Select your name…</option>
+      </select>
+      <button class="btn btn-in" id="clockInBtn">Clock In</button>
+      <button class="btn btn-out" id="clockOutBtn">Clock Out</button>
+    </div>
+    <div class="status-msg" id="statusMsg">Select your name, then punch in or out. Date & time are captured automatically (IST).</div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Today's log</div>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Clock In</th>
+          <th>Clock Out</th>
+          <th>Duration</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="logBody">
+        <tr class="empty-row"><td colspan="5">No punches yet today.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- ===== Admin access (locked) ===== -->
+  <div class="card admin-gate-card">
+    <div class="admin-gate-row" id="adminGateRow">
+      <div>
+        <div class="card-title" style="margin-bottom:2px;">Admin</div>
+        <div class="admin-gate-sub">Reporting &amp; export tools — restricted</div>
+      </div>
+      <button class="btn btn-ghost" id="adminOpenBtn">Unlock Admin</button>
+    </div>
+    <div class="admin-login-row" id="adminLoginRow" style="display:none;">
+      <input type="password" id="adminPassInput" class="admin-pass-input" placeholder="Admin password" autocomplete="off">
+      <button class="btn btn-in" id="adminSubmitBtn">Enter</button>
+      <button class="btn btn-ghost" id="adminCancelBtn">Cancel</button>
+    </div>
+    <div class="admin-err" id="adminErr"></div>
+  </div>
+
+  <div class="card" id="adminPanel" style="display:none;">
+    <div class="card-title">Export &amp; reporting <span class="admin-badge">Admin only</span></div>
+    <div class="actions">
+      <button class="btn btn-ghost" id="exportBtn">Export All Attendance (.xlsx)</button>
+      <button class="btn btn-ghost" id="emailBtn">Email Today's Summary</button>
+      <button class="btn btn-ghost" id="historyBtn">View Full History</button>
+      <button class="btn btn-ghost" id="adminLockBtn">Lock Admin</button>
+    </div>
+    <div class="note">
+      <b>Export:</b> pulls every punch ever recorded and writes one sheet per calendar date (e.g. "2026-08-17"), so you get the full history in a single workbook.<br><br>
+      <b>About the automatic nightly email:</b> a web page like this one can't run a task by itself at 12:30&nbsp;AM IST — code here only runs while someone has the page open in a browser, there's no server behind it watching the clock. The "Email Today's Summary" button opens your email app with the day's log filled in as a one-click manual send. For a truly automatic 12:30&nbsp;AM email every night, you'd need one small always-on piece &mdash; e.g. a free Google Apps Script time trigger, or a scheduled task on a server/Zapier &mdash; reading this same data and emailing it.
+    </div>
+
+    <div id="historyPanel" style="display:none;">
+      <div class="card-title" style="margin-top:22px;">Full history</div>
+      <div id="historyBody"></div>
+    </div>
+  </div>
+
+  <div class="footer-tick">SITANSHU &middot; SUMIT &middot; ASHISH JAMWAL &middot; AKASH RANA &middot; ANKIT KUMAR &middot; ABHINAV SHARMA</div>
+</div>
+
+<script>
+const TEAM = [
+  { name: "Sitanshu",       role: "Design Engineer 1" },
+  { name: "Sumit",          role: "Design Engineer 1" },
+  { name: "Ashish Jamwal",  role: "Design Engineer 2" },
+  { name: "Akash Rana",     role: "Design Engineer 2" },
+  { name: "Ankit Kumar",    role: "DET" },
+  { name: "Abhinav Sharma", role: "Team Lead" },
+];
+
+const nameSelect = document.getElementById('nameSelect');
+const clockInBtn = document.getElementById('clockInBtn');
+const clockOutBtn = document.getElementById('clockOutBtn');
+const statusMsg = document.getElementById('statusMsg');
+const logBody = document.getElementById('logBody');
+const exportBtn = document.getElementById('exportBtn');
+const emailBtn = document.getElementById('emailBtn');
+const liveTimeEl = document.getElementById('live-time');
+const liveDateEl = document.getElementById('live-date');
+
+TEAM.forEach(p => {
+  const opt = document.createElement('option');
+  opt.value = p.name;
+  opt.textContent = `${p.name} — ${p.role}`;
+  nameSelect.appendChild(opt);
+});
+
+function roleFor(name){
+  const p = TEAM.find(t => t.name === name);
+  return p ? p.role : '';
+}
+
+// ---------- IST time helpers ----------
+function istParts(d = new Date()){
+  const fmt = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year:'numeric', month:'2-digit', day:'2-digit',
+    hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false
+  });
+  const parts = {};
+  fmt.formatToParts(d).forEach(p => { if (p.type !== 'literal') parts[p.type] = p.value; });
+  return {
+    date: `${parts.year}-${parts.month}-${parts.day}`,        // YYYY-MM-DD
+    time: `${parts.hour}:${parts.minute}:${parts.second}`,    // HH:MM:SS
+    weekday: new Intl.DateTimeFormat('en-IN', { timeZone:'Asia/Kolkata', weekday:'long' }).format(d)
+  };
+}
+
+function tickClock(){
+  const { date, time, weekday } = istParts();
+  liveTimeEl.textContent = time;
+  liveDateEl.textContent = `${weekday}, ${date} · IST`;
+}
+tickClock();
+setInterval(tickClock, 1000);
+
+// ---------- Storage helpers ----------
+// key layout: record:<date>:<name>:<id>   (shared = true, so whole team shares one log)
+function recordKey(date, name, id){ return `record:${date}:${name}:${id}`; }
+
+async function listAllRecords(){
+  const res = await window.storage.list('record:', true);
+  const keys = (res && res.keys) ? res.keys : [];
+  const records = [];
+  for (const k of keys){
+    try{
+      const r = await window.storage.get(k, true);
+      if (r && r.value){
+        records.push(JSON.parse(r.value));
+      }
+    } catch(e){ /* skip unreadable key */ }
+  }
+  return records;
+}
+
+async function saveRecord(rec){
+  const key = recordKey(rec.date, rec.name, rec.id);
+  await window.storage.set(key, JSON.stringify(rec), true);
+}
+
+function durationStr(inTime, outTime){
+  if (!inTime || !outTime) return '—';
+  const [ih, im, is] = inTime.split(':').map(Number);
+  const [oh, om, os] = outTime.split(':').map(Number);
+  let secs = (oh*3600+om*60+os) - (ih*3600+im*60+is);
+  if (secs < 0) secs += 24*3600;
+  const h = Math.floor(secs/3600);
+  const m = Math.floor((secs%3600)/60);
+  return `${h}h ${m}m`;
+}
+
+// ---------- Render today's log ----------
+async function renderToday(){
+  const { date } = istParts();
+  const all = await listAllRecords();
+  const todays = all.filter(r => r.date === date).sort((a,b) => a.clockIn.localeCompare(b.clockIn));
+
+  if (todays.length === 0){
+    logBody.innerHTML = `<tr class="empty-row"><td colspan="5">No punches yet today.</td></tr>`;
+    return;
+  }
+
+  logBody.innerHTML = todays.map(r => `
+    <tr>
+      <td class="name-cell">${r.name}<span class="role-tag">${r.role}</span></td>
+      <td class="time-cell">${r.clockIn}</td>
+      <td class="time-cell">${r.clockOut || '—'}</td>
+      <td class="time-cell">${durationStr(r.clockIn, r.clockOut)}</td>
+      <td>${r.clockOut ? '<span class="pill pill-done">Done</span>' : '<span class="pill pill-in">Clocked In</span>'}</td>
+    </tr>
+  `).join('');
+}
+
+function setStatus(msg, type){
+  statusMsg.textContent = msg;
+  statusMsg.className = 'status-msg' + (type ? ' ' + type : '');
+}
+
+// ---------- Clock in / out ----------
+clockInBtn.addEventListener('click', async () => {
+  const name = nameSelect.value;
+  if (!name){ setStatus('Pick your name from the dropdown first.', 'err'); return; }
+
+  clockInBtn.disabled = true; clockOutBtn.disabled = true;
+  try{
+    const { date, time } = istParts();
+    const all = await listAllRecords();
+    const openToday = all.find(r => r.name === name && r.date === date && !r.clockOut);
+    if (openToday){
+      setStatus(`${name} is already clocked in today (since ${openToday.clockIn} IST).`, 'err');
+      return;
+    }
+    const rec = { id: Date.now().toString(36), name, role: roleFor(name), date, clockIn: time, clockOut: null };
+    await saveRecord(rec);
+    setStatus(`${name} clocked in at ${time} IST.`, 'ok');
+    await renderToday();
+  } catch(e){
+    setStatus('Could not save — try again.', 'err');
+  } finally {
+    clockInBtn.disabled = false; clockOutBtn.disabled = false;
+  }
+});
+
+clockOutBtn.addEventListener('click', async () => {
+  const name = nameSelect.value;
+  if (!name){ setStatus('Pick your name from the dropdown first.', 'err'); return; }
+
+  clockInBtn.disabled = true; clockOutBtn.disabled = true;
+  try{
+    const { date, time } = istParts();
+    const all = await listAllRecords();
+    const openToday = all.find(r => r.name === name && r.date === date && !r.clockOut);
+    if (!openToday){
+      setStatus(`No open clock-in found for ${name} today.`, 'err');
+      return;
+    }
+    openToday.clockOut = time;
+    await saveRecord(openToday);
+    setStatus(`${name} clocked out at ${time} IST.`, 'ok');
+    await renderToday();
+  } catch(e){
+    setStatus('Could not save — try again.', 'err');
+  } finally {
+    clockInBtn.disabled = false; clockOutBtn.disabled = false;
+  }
+});
+
+// ---------- Export to Excel (one sheet per date) ----------
+exportBtn.addEventListener('click', async () => {
+  exportBtn.disabled = true;
+  const originalText = exportBtn.textContent;
+  exportBtn.textContent = 'Building workbook…';
+  try{
+    const all = await listAllRecords();
+    if (all.length === 0){
+      setStatus('No attendance records to export yet.', 'err');
+      return;
+    }
+    const byDate = {};
+    all.forEach(r => {
+      if (!byDate[r.date]) byDate[r.date] = [];
+      byDate[r.date].push(r);
+    });
+
+    const wb = XLSX.utils.book_new();
+    Object.keys(byDate).sort().forEach(date => {
+      const rows = byDate[date]
+        .sort((a,b) => a.clockIn.localeCompare(b.clockIn))
+        .map(r => ({
+          Name: r.name,
+          Role: r.role,
+          Date: r.date,
+          'Clock In (IST)': r.clockIn,
+          'Clock Out (IST)': r.clockOut || '',
+          Duration: durationStr(r.clockIn, r.clockOut)
+        }));
+      const ws = XLSX.utils.json_to_sheet(rows);
+      ws['!cols'] = [{wch:18},{wch:20},{wch:12},{wch:14},{wch:14},{wch:10}];
+      const sheetName = date.slice(0,31); // Excel sheet name limit
+      XLSX.utils.book_append_sheet(wb, ws, sheetName);
+    });
+
+    XLSX.writeFile(wb, `Team_Attendance_${istParts().date}.xlsx`);
+    setStatus('Workbook exported.', 'ok');
+  } catch(e){
+    setStatus('Export failed — try again.', 'err');
+  } finally {
+    exportBtn.disabled = false;
+    exportBtn.textContent = originalText;
+  }
+});
+
+// ---------- Manual "send email" (mailto, one click, user hits send) ----------
+emailBtn.addEventListener('click', async () => {
+  const { date } = istParts();
+  const all = await listAllRecords();
+  const todays = all.filter(r => r.date === date).sort((a,b) => a.clockIn.localeCompare(b.clockIn));
+
+  let body = `Attendance summary for ${date} (IST)\n\n`;
+  if (todays.length === 0){
+    body += 'No punches recorded today.';
+  } else {
+    todays.forEach(r => {
+      body += `${r.name} (${r.role}) — In: ${r.clockIn}  Out: ${r.clockOut || 'still clocked in'}  Duration: ${durationStr(r.clockIn, r.clockOut)}\n`;
+    });
+  }
+
+  const subject = encodeURIComponent(`Team Attendance — ${date}`);
+  const bodyEnc = encodeURIComponent(body);
+  window.location.href = `mailto:Zayo.creative004@gmail.com?subject=${subject}&body=${bodyEnc}`;
+});
+
+// ---------- Admin gate ----------
+const ADMIN_PASSWORD = "Porsche@917";
+let isAdmin = false; // resets on every page load/refresh — re-enter password each visit
+
+const adminGateRow = document.getElementById('adminGateRow');
+const adminOpenBtn = document.getElementById('adminOpenBtn');
+const adminLoginRow = document.getElementById('adminLoginRow');
+const adminPassInput = document.getElementById('adminPassInput');
+const adminSubmitBtn = document.getElementById('adminSubmitBtn');
+const adminCancelBtn = document.getElementById('adminCancelBtn');
+const adminErr = document.getElementById('adminErr');
+const adminPanel = document.getElementById('adminPanel');
+const adminLockBtn = document.getElementById('adminLockBtn');
+const historyBtn = document.getElementById('historyBtn');
+const historyPanel = document.getElementById('historyPanel');
+const historyBody = document.getElementById('historyBody');
+
+adminOpenBtn.addEventListener('click', () => {
+  adminLoginRow.style.display = 'flex';
+  adminPassInput.value = '';
+  adminErr.textContent = '';
+  adminPassInput.focus();
+});
+
+adminCancelBtn.addEventListener('click', () => {
+  adminLoginRow.style.display = 'none';
+  adminErr.textContent = '';
+});
+
+function tryAdminLogin(){
+  if (adminPassInput.value === ADMIN_PASSWORD){
+    isAdmin = true;
+    adminLoginRow.style.display = 'none';
+    adminGateRow.style.display = 'none';
+    adminErr.textContent = '';
+    adminPanel.style.display = 'block';
+  } else {
+    adminErr.textContent = 'Incorrect password.';
+  }
+}
+adminSubmitBtn.addEventListener('click', tryAdminLogin);
+adminPassInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') tryAdminLogin(); });
+
+adminLockBtn.addEventListener('click', () => {
+  isAdmin = false;
+  adminPanel.style.display = 'none';
+  historyPanel.style.display = 'none';
+  adminGateRow.style.display = 'flex';
+});
+
+// ---------- Full history (admin only) ----------
+historyBtn.addEventListener('click', async () => {
+  if (!isAdmin) return;
+  historyPanel.style.display = historyPanel.style.display === 'none' ? 'block' : 'none';
+  if (historyPanel.style.display === 'block'){
+    await renderHistory();
+  }
+});
+
+async function renderHistory(){
+  historyBody.innerHTML = '<div class="admin-gate-sub">Loading…</div>';
+  const all = await listAllRecords();
+  if (all.length === 0){
+    historyBody.innerHTML = '<div class="admin-gate-sub">No records stored yet.</div>';
+    return;
+  }
+  const byDate = {};
+  all.forEach(r => { (byDate[r.date] ||= []).push(r); });
+
+  const dates = Object.keys(byDate).sort().reverse();
+  historyBody.innerHTML = dates.map(date => {
+    const rows = byDate[date].sort((a,b) => a.clockIn.localeCompare(b.clockIn)).map(r => `
+      <div class="history-row" data-key="${recordKey(r.date, r.name, r.id)}">
+        <span class="h-name">${r.name}</span>
+        <span class="h-time">In ${r.clockIn}</span>
+        <span class="h-time">Out ${r.clockOut || '—'}</span>
+        <span class="h-time">${durationStr(r.clockIn, r.clockOut)}</span>
+        <button class="btn-del" data-key="${recordKey(r.date, r.name, r.id)}">Delete</button>
+      </div>
+    `).join('');
+    return `<div class="history-date-block"><div class="history-date-label">${date}</div>${rows}</div>`;
+  }).join('');
+
+  historyBody.querySelectorAll('.btn-del').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      if (!isAdmin) return;
+      const key = btn.getAttribute('data-key');
+      if (!confirm('Delete this punch record? This cannot be undone.')) return;
+      try{
+        await window.storage.delete(key, true);
+        await renderHistory();
+        await renderToday();
+      } catch(e){
+        alert('Could not delete — try again.');
+      }
+    });
+  });
+}
+
+// ---------- Init ----------
+renderToday();
+</script>
+</body>
+</html>
